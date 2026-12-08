@@ -1,2 +1,0 @@
-ShipCrawler: agentic maritime OSINT, phase by phase.
-Submit a vessel — watch the investigation run live.
