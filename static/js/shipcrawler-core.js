@@ -352,7 +352,9 @@ const ShipcrawlerCore = (() => {
     if (!els.finalSummary) return;
     els.finalSummary.style.display = 'flex';
     var sp = id('summary-phases');
-    var phaseCount = data.phase_files ? data.phase_files.length : (data.phase_contents ? Object.keys(data.phase_contents).length : 0);
+    var phaseCount = (typeof data.phase_count === 'number' && data.phase_count > 0)
+      ? data.phase_count
+      : (data.phase_files ? data.phase_files.length : (data.phase_contents ? Object.keys(data.phase_contents).length : 0));
     // Fallback: if no phase files, count report files as phases
     if (phaseCount === 0 && data.report_files) {
       phaseCount = Object.keys(data.report_files).length;
@@ -1033,6 +1035,11 @@ const ShipcrawlerCore = (() => {
         setTimeout(function() {
           displayReport(data);
           populateRightPanel(data);
+          // Fill the summary bar from the loaded report. The live done-event
+          // path sets these, so a report opened from history used to keep the
+          // template defaults: 0 phases, 0s, 0 reports, dashes for tool calls.
+          updateSummaryBar(data);
+          renderToolCounts(data);
           setTimeout(function() { showExecSummary(data); }, 100);
           if (els.feed) els.feed.scrollIntoView({ behavior:'smooth', block:'start' });
         }, 300);
