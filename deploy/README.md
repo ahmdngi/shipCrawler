@@ -16,7 +16,7 @@ sudo systemctl enable --now shipcrawler-worker.service
 
 | Service | Runs | Restart policy |
 |---------|------|----------------|
-| `shipcrawler-dashboard.service` | Flask app, port 5000 | always |
+| `shipcrawler-dashboard.service` | Flask app, port 5000, bound to `SHIPCRAWLER_BIND` (default loopback) | always |
 | `shipcrawler-worker.service` | worker.py, polls `queue/pending/` | always |
 
 ## Why both are supervised

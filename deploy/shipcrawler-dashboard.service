@@ -6,7 +6,13 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/root/git-repos-personal/shipcrawler
-ExecStart=/root/venvs/dashboards/bin/python -c "from app import app; app.run(host='0.0.0.0', port=5000)"
+Environment=HOME=/root
+# Bind address and port. Default is loopback (host only); set SHIPCRAWLER_BIND
+# to your tailnet address to serve the dashboard there, or to 0.0.0.0 only when
+# a firewall or reverse proxy sits in front of it.
+Environment=SHIPCRAWLER_BIND=127.0.0.1
+Environment=SHIPCRAWLER_PORT=5000
+ExecStart=/root/venvs/dashboards/bin/python app.py
 Restart=always
 RestartSec=5
 KillMode=mixed

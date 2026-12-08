@@ -93,8 +93,10 @@ hermes config set web.extract_backend exa
 
 ## Configuration
 
-- Dashboard default port: **9091** (`python3 app.py`, override with `--port`)
-- Production (systemd): **port 5000** — see [Production Deployment](#production-deployment)
+- Bind address and port come from the environment: `SHIPCRAWLER_BIND` (default `127.0.0.1`, host only)
+  and `SHIPCRAWLER_PORT` (default `9091`). Set `SHIPCRAWLER_BIND` to your tailnet address to serve it
+  there, or to `0.0.0.0` only behind a firewall or reverse proxy.
+- Production (systemd): **port 5000**, loopback by default — see [Production Deployment](#production-deployment)
 - Equasis CLI: `equasis configure --setup` once; test with `equasis vessel --imo 9237589`
 - `profiles-models.json` maps profiles → models; edit live, no restart (API reads per request)
 
@@ -182,7 +184,8 @@ sudo systemctl restart shipcrawler-worker.service   # picks up pending queue
 journalctl -u shipcrawler-worker -f                  # live worker log
 ```
 
-Dashboard serves **port 5000** in production (`deploy/shipcrawler-dashboard.service`), worker polls `queue/pending/` every 2 s. Unit files tracked in `deploy/` — see `deploy/README.md`.
+Dashboard serves **port 5000** in production (`deploy/shipcrawler-dashboard.service`, bound to `SHIPCRAWLER_BIND`,
+loopback unless you point it at the tailnet), worker polls `queue/pending/` every 2 s. Unit files tracked in `deploy/` — see `deploy/README.md`.
 
 ## Published Paper
 
