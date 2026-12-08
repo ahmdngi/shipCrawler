@@ -110,13 +110,25 @@ const ShipcrawlerCore = (() => {
             });
             startPollFallback(savedTaskId);
           } else {
-            localStorage.removeItem('shipcrawler-active-task');
+            teardownLiveStream();
           }
         })
         .catch(function() {
-          localStorage.removeItem('shipcrawler-active-task');
+          teardownLiveStream();
         });
     }
+  }
+
+  // ── Live-stream teardown ────────────────────────────────────
+  function teardownLiveStream() {
+    // Viewing a finished report: any stream for it is stale replay.
+    // Kill it so leftover phase events can't flip the button to Running.
+    try { if (_activeSSE && _activeSSE.close) _activeSSE.close(); } catch(e) {}
+    _activeSSE = null;
+    _activeTaskId = null;
+    if (_pollInterval) { clearInterval(_pollInterval); _pollInterval = null; }
+    localStorage.removeItem('shipcrawler-active-task');
+    if (els.btn) { els.btn.disabled = false; els.btn.textContent = 'Search'; }
   }
 
   // ── Terminal Feed ──────────────────────────────────────────
@@ -205,12 +217,15 @@ const ShipcrawlerCore = (() => {
   }
 
   // ── SSE Callbacks ──────────────────────────────────────────
-  function onPhaseStart(data) {
+  function onPhaseStart(data, isReplay) {
     // Remove queued indicator once work starts
     if (_queuedLine) { _queuedLine.remove(); _queuedLine = null; }
-    if (els.btn) els.btn.textContent = 'Running...';
+    // Replayed history must render lines only — never touch live run state.
+    if (!isReplay) {
+      if (els.btn) els.btn.textContent = 'Running...';
+      phaseCount++;
+    }
     addPhaseLine(data, 'start');
-    phaseCount++;
   }
 
   // ── Structured Output (new clean stream) ──────────────────
@@ -838,6 +853,25 @@ const ShipcrawlerCore = (() => {
           displayReport(data);
           updateSummaryBar(data);
           renderToolCounts(data);
+          // Self-heal: if this report is done server-side, tear down any
+          // stale live stream so the button can't stick on Running.
+          // Never touches a *different* live task (banner case).
+          try {
+            var tid = data.task_id || '';
+            var mm = tid.match(/([0-9a-f]{8})/);
+            var shortId = mm ? mm[1] : tid;
+            fetch('/api/status/' + shortId)
+              .then(function(r) { return r.json(); })
+              .then(function(st) {
+                if (!st) return;
+                if (st.status !== 'running' && st.status !== 'queued') {
+                  if (!_activeTaskId || _activeTaskId === shortId || _activeTaskId === tid) {
+                    teardownLiveStream();
+                  }
+                }
+              })
+              .catch(function() {});
+          } catch(e) {}
           var stored = localStorage.getItem('shipcrawler-history');
           renderHistory(stored ? JSON.parse(stored) : []);
           populateRightPanel(data);
@@ -941,7 +975,7 @@ const ShipcrawlerCore = (() => {
         }
         events.forEach(function(ev) {
           if (ev.event === 'phase_start') {
-            onPhaseStart(ev);
+            onPhaseStart(ev, true); // replay: render only, no live state
           } else if (ev.event === 'structured_output') {
             onStructuredOutput(ev);
           } else if (ev.event === 'phase_complete') {
