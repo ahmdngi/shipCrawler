@@ -34,7 +34,12 @@ PENDING_DIR = QUEUE_DIR / "pending"
 RUNNING_DIR = QUEUE_DIR / "running"
 DONE_DIR = QUEUE_DIR / "done"
 PROGRESS_DIR = QUEUE_DIR / "progress"
-REPORT_BASE = Path("/root/hermes-vault/osint-reports")
+REPORT_BASE = Path(
+    os.environ.get("SHIPCRAWLER_REPORT_BASE", "/root/hermes-vault/osint-reports")
+)
+# Task isolation: fall back to this profile when a task does not name one,
+# so an isolated run never shares the active profile's sessions or memory.
+DEFAULT_PROFILE = os.environ.get("SHIPCRAWLER_PROFILE") or None
 
 HERMES_BIN = "hermes"
 POLL_INTERVAL = 5
@@ -83,8 +88,11 @@ def build_shipcrawler_prompt(name: str, mode: str, context: str, dir_suffix: str
             f"- indicators-and-detection.md (Elastic rules, Zeek scripts, runbook)\n\n"
             f"Be thorough — use multiple sources, cross-reference, and provide confidence levels per finding."
         )
-        # Restore the path if p() mangled it
-        content = content.replace("/root/AI agent-vault/osint-reports", "/root/hermes-vault/osint-reports")
+        # Restore the path if p() mangled it — use the real base so a demo
+        # store with a different directory name is not left rewritten.
+        content = content.replace(
+            "/root/AI agent-vault/" + REPORT_BASE.name, str(REPORT_BASE)
+        )
         return content
     else:
         if _TEMPLATES_AVAILABLE and report_dir:
@@ -130,7 +138,9 @@ def build_shipcrawler_prompt(name: str, mode: str, context: str, dir_suffix: str
             f"and report zero findings explicitly (it's a finding). Provide confidence levels.\n\n"
             f"IMPORTANT: Save ALL 3 report files to the directory: {report_dir}"
         )
-        content = content.replace("/root/AI agent-vault/osint-reports", "/root/hermes-vault/osint-reports")
+        content = content.replace(
+            "/root/AI agent-vault/" + REPORT_BASE.name, str(REPORT_BASE)
+        )
         return content
 
 
@@ -139,7 +149,7 @@ def worker_phase_output(task_id, phase, line, line_type="output"):
     wp.write_event(task_id, "phase_output", phase=phase, line=line[:500], line_type=line_type)
 
 
-def run_shipcrawler(task_id: str, name: str, mode: str, context: str, model: str = None, provider: str = None, profile: str = None) -> dict:
+def run_shipcrawler(task_id: str, name: str, mode: str, context: str, model: str | None = None, provider: str | None = None, profile: str | None = None) -> dict:
     """Run a single comprehensive Hermes shipcrawler session with real-time streaming."""
     from datetime import date
 
@@ -396,7 +406,7 @@ def process_queue():
         task.get("context", ""),
         model=task.get("model"),
         provider=task.get("provider"),
-        profile=task.get("profile"),
+        profile=task.get("profile") or DEFAULT_PROFILE,
     )
 
     done_path = DONE_DIR / task_path.name
