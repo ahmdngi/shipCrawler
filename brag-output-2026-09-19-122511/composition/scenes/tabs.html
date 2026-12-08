@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-duration="4.0" data-composition-id="scene-tabs" data-width="1280" data-height="720">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, height=720" />
+<script src="../assets/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8; --bg-2: #eef1f4; --ink: #0a0e17;
+    --ink-2: #3a4452; --ink-3: #656f7b; --accent: #3aa76d;
+    --accent-d: #267c4d; --line: #cdd5dd;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; font-family:var(--mono); background:transparent; color:var(--ink); overflow:hidden; }
+  .scene { position:absolute; inset:0; }
+  .tabs { display:flex; gap:0; position:absolute; left:50%; bottom:30px; }
+  .tab { padding:7px 14px; font-family:var(--sans); font-size:12px; font-weight:500;
+    color:var(--ink-3); background:transparent; border:none; cursor:default;
+    border-bottom:2px solid transparent; }
+  .tab.active { color:var(--accent-d); border-bottom-color:var(--accent-d); }
+</style>
+</head>
+<body>
+<div class="scene" data-composition-id="scene-tabs" data-start="0" data-duration="4.0" data-width="1280" data-height="720">
+  <div class="tabs clip" data-start="0" data-duration="4.0">
+    <button class="tab active">Overview</button>
+    <button class="tab">Technical</button>
+    <button class="tab">Red Team</button>
+    <button class="tab">Detection</button>
+    <button class="tab">Assessment</button>
+  </div>
+</div>
+<script>
+  gsap.set(".tabs", { xPercent: -50 });
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(".tabs", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, 0);
+  const tabs = gsap.utils.toArray(".tabs .tab");
+  tabs.forEach(function (el, i) {
+    if (i === 0) return;
+    const s = 0.5 + (i - 1) * 0.6;
+    tl.to(tabs[i - 1], { color: "#656f7b", borderBottomColor: "transparent", duration: 0.25 }, s);
+    tl.to(el, { color: "#267c4d", borderBottomColor: "#267c4d", duration: 0.25 }, s);
+  });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["scene-tabs"] = tl;
+  tl.seek(0);
+</script>
+</body>
+</html>

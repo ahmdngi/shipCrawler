@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en" data-duration="5.0" data-composition-id="scene-summary" data-width="1280" data-height="720">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, height=720" />
+<script src="../assets/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #f4f6f8; --bg-2: #eef1f4; --ink: #0a0e17;
+    --ink-2: #3a4452; --ink-3: #656f7b; --accent: #3aa76d;
+    --accent-d: #267c4d; --line: #cdd5dd;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; font-family:var(--mono); background:transparent; color:var(--ink); overflow:hidden; }
+  .scene { position:absolute; inset:0; }
+  .summary { display:flex; gap:10px; padding:10px 14px;
+    background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    box-shadow:0 2px 12px rgba(0,0,0,.05);
+    position:absolute; left:50%; bottom:96px; }
+  .stat { display:flex; flex-direction:column; align-items:center; min-width:62px; }
+  .stat-icon { font-size:14px; margin-bottom:2px; }
+  .stat-val { font-family:var(--mono); font-size:14px; font-weight:600; color:var(--ink); }
+  .stat-lbl { font-size:9.5px; color:var(--ink-3); text-transform:uppercase; letter-spacing:.05em; }
+</style>
+</head>
+<body>
+<div class="scene" data-composition-id="scene-summary" data-start="0" data-duration="5.0" data-width="1280" data-height="720">
+  <div class="summary clip" data-start="0" data-duration="5.0">
+    <div class="stat"><span class="stat-icon">🧩</span><span class="stat-val">6</span><span class="stat-lbl">Phases</span></div>
+    <div class="stat"><span class="stat-icon">⏱</span><span class="stat-val">14s</span><span class="stat-lbl">Duration</span></div>
+    <div class="stat"><span class="stat-icon">📄</span><span class="stat-val">5</span><span class="stat-lbl">Reports</span></div>
+    <div class="stat"><span class="stat-icon">⚙️</span><span class="stat-val">24</span><span class="stat-lbl">Tool Calls</span></div>
+    <div class="stat"><span class="stat-icon">🌐</span><span class="stat-val">9</span><span class="stat-lbl">Sources</span></div>
+    <div class="stat"><span class="stat-icon">🛰️</span><span class="stat-val">3</span><span class="stat-lbl">Shodan</span></div>
+  </div>
+</div>
+<script>
+  gsap.set(".summary", { xPercent: -50 });
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(".summary", { opacity: 0, y: 10 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0);
+  gsap.utils.toArray(".summary .stat").forEach(function (el, i) {
+    tl.fromTo(el, { opacity: 0, y: 6 }, { opacity: 1, y: 0, duration: 0.25, ease: "power2.out" }, 0.25 + i * 0.12);
+  });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["scene-summary"] = tl;
+  tl.seek(0);
+</script>
+</body>
+</html>
