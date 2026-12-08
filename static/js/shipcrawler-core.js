@@ -105,6 +105,7 @@ const ShipcrawlerCore = (() => {
               onPhaseError: onPhaseError,
               onReportComplete: onReportComplete,
               onQueued: onQueued,
+              onReplayTruncated: onReplayTruncated,
               onDone: onDone,
               onError: onError,
             });
@@ -392,9 +393,10 @@ const ShipcrawlerCore = (() => {
   var _queuedLine = null;
   function onQueued(data) {
     if (!els.feed) return;
-    var pos = data.position + 1;
-    var total = data.total;
-    var msg = '⏳ In queue (position ' + pos + ' of ' + total + ')';
+    var ahead = (typeof data.ahead === 'number') ? data.ahead : data.position;
+    var msg = ahead > 0
+      ? '⏳ Waiting — ' + ahead + (ahead === 1 ? ' run' : ' runs') + ' ahead in the queue'
+      : '⏳ Waiting for the worker to pick this up';
     if (!_queuedLine) {
       _queuedLine = document.createElement('div');
       _queuedLine.className = 'phase-line';
@@ -407,6 +409,17 @@ const ShipcrawlerCore = (() => {
     // Clear placeholder cursor/prompt
     var prompt = els.feedBody.querySelector('.terminal-prompt');
     if (prompt) prompt.style.display = 'none';
+  }
+
+  // Replay cap notice: the server sends only the tail of a long progress log.
+  function onReplayTruncated(data) {
+    if (!els.feedBody) return;
+    var line = document.createElement('div');
+    line.className = 'phase-line';
+    line.style.opacity = '0.55';
+    line.style.fontSize = '0.78rem';
+    line.innerHTML = '<span class="phase-content">… ' + (data && data.skipped ? data.skipped : 0) + ' earlier lines omitted (replay capped)</span>';
+    els.feedBody.appendChild(line);
   }
 
   // ── Search ──────────────────────────────────────────────────
@@ -466,6 +479,7 @@ const ShipcrawlerCore = (() => {
         onPhaseError: onPhaseError,
         onReportComplete: onReportComplete,
         onQueued: onQueued,
+        onReplayTruncated: onReplayTruncated,
         onDone: onDone,
         onError: onError,
       });
@@ -974,7 +988,9 @@ const ShipcrawlerCore = (() => {
           return;
         }
         events.forEach(function(ev) {
-          if (ev.event === 'phase_start') {
+          if (ev.event === 'replay_truncated') {
+            onReplayTruncated(ev);
+          } else if (ev.event === 'phase_start') {
             onPhaseStart(ev, true); // replay: render only, no live state
           } else if (ev.event === 'structured_output') {
             onStructuredOutput(ev);

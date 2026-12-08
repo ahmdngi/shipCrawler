@@ -38,6 +38,11 @@ const ShipcrawlerSSE = (() => {
       if (callbacks.onQueued) callbacks.onQueued(data);
     });
 
+    evtSource.addEventListener('replay_truncated', (e) => {
+      const data = JSON.parse(e.data);
+      if (callbacks.onReplayTruncated) callbacks.onReplayTruncated(data);
+    });
+
     evtSource.addEventListener('done', (e) => {
       const data = JSON.parse(e.data);
       if (callbacks.onDone) callbacks.onDone(data);
