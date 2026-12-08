@@ -64,6 +64,19 @@ def init_routes(app):
 
     # ─── Poll status ─────────────────────────────────────────────────────────
 
+    def _pending_position(task_id):
+        """Queue position of a pending task, in the order the worker picks.
+
+        The worker takes the oldest pending file by mtime, so sorting by name
+        would report the wrong place in the queue.
+        """
+        tasks = sorted(PENDING_DIR.glob("*.json"), key=os.path.getmtime)
+        total = len(tasks)
+        for i, p in enumerate(tasks):
+            if p.stem == task_id:
+                return i, total
+        return -1, total
+
     @app.route("/api/status/<task_id>")
     def get_status(task_id):
         if (DONE_DIR / f"{task_id}.json").exists():
@@ -80,7 +93,14 @@ def init_routes(app):
         elif (RUNNING_DIR / f"{task_id}.json").exists():
             return jsonify({"task_id": task_id, "status": "running"})
         elif (PENDING_DIR / f"{task_id}.json").exists():
-            return jsonify({"task_id": task_id, "status": "queued"})
+            position, total = _pending_position(task_id)
+            return jsonify({
+                "task_id": task_id,
+                "status": "queued",
+                "position": position,
+                "ahead": max(position, 0),
+                "total": total,
+            })
         else:
             return jsonify({"task_id": task_id, "status": "unknown"}), 404
 
@@ -90,10 +110,26 @@ def init_routes(app):
     def stream_progress(task_id):
         def generate():
             """Read progress log line by line, send as SSE events."""
-            after_bytes = 0
             last_activity = time.time()
             timeout = 600  # 10 min total timeout
             queued_sent = False
+            queued_position = None
+
+            # Replay cap: a fresh connect must not resend the whole log. A run
+            # writes hundreds of events, and the browser turns each one into a
+            # DOM node, so an uncapped replay stalls the terminal before any
+            # live line appears.
+            cap = int(os.environ.get("SHIPCRAWLER_REPLAY_CAP", "150"))
+            events, after_bytes = wp.read_progress(task_id, 0)
+            if cap > 0 and len(events) > cap:
+                skipped = len(events) - cap
+                yield (
+                    "event: replay_truncated\n"
+                    f"data: {json.dumps({'event': 'replay_truncated', 'skipped': skipped, 'shown': cap})}\n\n"
+                )
+                events = events[-cap:]
+            for evt in events:
+                yield f"event: {evt['event']}\ndata: {json.dumps(evt)}\n\n"
 
             while True:
                 # Check if task is done or errored
@@ -114,19 +150,16 @@ def init_routes(app):
                 progress_log = QUEUE_DIR / "progress" / f"{task_id}.log"
 
                 if pending_file.exists():
-                    if not queued_sent:
-                        # Count position in queue
-                        pending_files = sorted(PENDING_DIR.glob("*.json"))
-                        position = next((i for i, p in enumerate(pending_files) if p.stem == task_id), 0)
-                        total = len(pending_files)
-                        yield f"event: queued\ndata: {json.dumps({'event': 'queued', 'task_id': task_id, 'position': position, 'total': total})}\n\n"
+                    position, total = _pending_position(task_id)
+                    # Emit on change only: repeating the same line every second
+                    # both floods the stream and makes a waiting run look busy.
+                    if position != queued_position:
+                        yield (
+                            "event: queued\n"
+                            f"data: {json.dumps({'event': 'queued', 'task_id': task_id, 'position': position, 'ahead': max(position, 0), 'total': total})}\n\n"
+                        )
+                        queued_position = position
                         queued_sent = True
-                    elif queued_sent:
-                        # Re-check position every cycle
-                        pending_files = sorted(PENDING_DIR.glob("*.json"))
-                        position = next((i for i, p in enumerate(pending_files) if p.stem == task_id), 0)
-                        total = len(pending_files)
-                        yield f"event: queued\ndata: {json.dumps({'event': 'queued', 'task_id': task_id, 'position': position, 'total': total})}\n\n"
                     time.sleep(1)
                     continue
 
@@ -336,6 +369,15 @@ def init_routes(app):
                 events.append(json.loads(line))
             except (json.JSONDecodeError, ValueError):
                 pass
+        # Cap the replay the same way the live stream does: history replay
+        # renders one DOM node per event, so a long run replayed whole stalls
+        # the terminal.
+        cap = int(os.environ.get("SHIPCRAWLER_REPLAY_CAP", "150"))
+        if cap > 0 and len(events) > cap:
+            skipped = len(events) - cap
+            events = [
+                {"event": "replay_truncated", "skipped": skipped, "shown": cap}
+            ] + events[-cap:]
         return jsonify(events)
 
     # ─── History: list all report directories ──────────────────
