@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en" data-duration="2.5" data-composition-id="scene-outro" data-width="1280" data-height="720">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, height=720" />
+<script src="../assets/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a; --bg-2: #1e293b; --ink: #e2e8f0;
+    --ink-2: #cbd5e1; --ink-3: #94a3b8; --accent: #34d399;
+    --accent-d: #4ade80; --line: #334155;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; font-family:var(--mono); background:transparent; color:var(--ink); overflow:hidden; }
+  .scene { position:absolute; inset:0; }
+  .outro { position:absolute; left:50%; top:46%; text-align:center; white-space:nowrap; }
+  .outro h1 { font-family:var(--sans); font-size:42px; font-weight:700; letter-spacing:-.01em; margin-bottom:8px; color:var(--accent-d); }
+  .outro .tag { font-family:var(--sans); font-size:15px; color:var(--ink-2); }
+</style>
+</head>
+<body>
+<div class="scene" data-composition-id="scene-outro" data-start="0" data-duration="2.5" data-width="1280" data-height="720">
+  <div class="outro clip" data-start="0" data-duration="2.5">
+    <h1>ShipCrawler</h1>
+    <div class="tag">Agentic OSINT for the maritime domain.</div>
+  </div>
+</div>
+<script>
+  gsap.set(".outro", { xPercent: -50, yPercent: -50 });
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(".outro h1", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.5, ease: "power2.out" }, 0);
+  tl.fromTo(".outro .tag", { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, 0.35);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["scene-outro"] = tl;
+  tl.seek(0);
+</script>
+</body>
+</html>

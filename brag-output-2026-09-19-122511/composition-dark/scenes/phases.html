@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en" data-duration="7.0" data-composition-id="scene-phases" data-width="1280" data-height="720">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, height=720" />
+<script src="../assets/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a; --bg-2: #1e293b; --ink: #e2e8f0;
+    --ink-2: #cbd5e1; --ink-3: #94a3b8; --accent: #34d399;
+    --accent-d: #4ade80; --line: #334155;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; font-family:var(--mono); background:transparent; color:var(--ink); overflow:hidden; }
+  .scene { position:absolute; inset:0; }
+  .phase-list { position:absolute; left:50%; bottom:200px; width:680px; }
+  .phase { display:flex; align-items:center; gap:10px; padding:6px 0;
+    font-size:12.5px; color:var(--ink-2); }
+  .phase .badge { display:inline-block; padding:1px 6px; border-radius:3px; font-size:9.5px;
+    font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#fff;
+    background:#7c3aed; min-width:54px; text-align:center; }
+</style>
+</head>
+<body>
+<div class="scene" data-composition-id="scene-phases" data-start="0" data-duration="7.0" data-width="1280" data-height="720">
+  <div class="phase-list clip" data-start="0" data-duration="7.0">
+    <div class="phase" id="phase-p0"><span class="badge">P0</span> Vessel Identity — Equasis</div>
+    <div class="phase" id="phase-p1"><span class="badge">P1</span> Target Identification — AIS</div>
+    <div class="phase" id="phase-p2"><span class="badge">P2</span> Attack Surface — Shodan</div>
+    <div class="phase" id="phase-p3"><span class="badge">P3</span> Vulnerability Assessment</div>
+    <div class="phase" id="phase-p4"><span class="badge">P4</span> Threat Intelligence</div>
+    <div class="phase" id="phase-p5"><span class="badge">P5</span> Report Generation</div>
+  </div>
+</div>
+<script>
+  gsap.set(".phase-list", { xPercent: -50 });
+  const tl = gsap.timeline({ paused: true });
+  const ids = ["p0", "p1", "p2", "p3", "p4", "p5"];
+  const starts = [0.0, 0.9, 1.8, 2.7, 3.6, 4.5];
+  ids.forEach(function (p, i) {
+    const s = starts[i];
+    // p0 must be fully painted at the first frame; contrast is sampled there.
+    // The remaining rows stagger in.
+    if (i > 0) {
+      tl.fromTo("#phase-" + p, { opacity: 0, y: -6 }, { opacity: 1, y: 0, duration: 0.3, ease: "power2.out" }, s);
+    }
+    tl.to("#phase-" + p, { color: "#4ade80", duration: 0.3 }, s + 0.9);
+    tl.to("#phase-" + p + " .badge", { backgroundColor: "#15803d", color: "#f5f6f6", duration: 0.3 }, s + 0.9);
+  });
+  window.__timelines = window.__timelines || {};
+  window.__timelines["scene-phases"] = tl;
+  tl.seek(0);
+</script>
+</body>
+</html>

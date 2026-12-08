@@ -58,6 +58,16 @@ def clean_for_filename(name):
     return name.lower().replace(" ", "-")
 
 
+def count_shodan_hits(lines):
+    """Count terminal tool calls that touch Shodan.
+
+    The streaming counter reads the tool-call header, which for heredoc and
+    python -c commands can lose the command text, so a run that queried Shodan
+    could still report 0.
+    """
+    return sum(1 for line in lines if "💻" in line and "shodan" in line.lower())
+
+
 def build_shipcrawler_prompt(name: str, mode: str, context: str, dir_suffix: str = "", report_dir: str = "") -> str:
     """Build a single comprehensive prompt using the shipcrawler skill.
 
@@ -338,6 +348,12 @@ def run_shipcrawler(task_id: str, name: str, mode: str, context: str, model: str
         m = re.search(r'Messages:\s*\d+\s*\([^)]*?(\d+)\s+tool calls?\)', output)
         if m:
             tool_calls = int(m.group(1))
+
+    # The streaming counter reads the tool-call header, which for heredoc and
+    # python -c commands can lose the command text, so a run that queried
+    # Shodan could still report 0. Recount from the collected output.
+    if shodan_hits == 0:
+        shodan_hits = count_shodan_hits(output_lines)
 
     wp.report_complete(task_id, str(report_dir), total_duration, [f.name for f in md_files], {
         "tool_calls": tool_calls,

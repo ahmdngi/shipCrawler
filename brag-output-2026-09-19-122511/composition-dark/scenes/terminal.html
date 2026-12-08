@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" data-duration="3.0" data-composition-id="scene-terminal" data-width="1280" data-height="720">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280, height=720" />
+<script src="../assets/gsap.min.js"></script>
+<style>
+  :root {
+    --bg: #0f172a; --bg-2: #1e293b; --ink: #e2e8f0;
+    --ink-2: #cbd5e1; --ink-3: #94a3b8; --accent: #34d399;
+    --accent-d: #4ade80; --line: #334155;
+    --mono: 'JetBrains Mono', 'Fira Code', 'Courier New', monospace;
+    --sans: 'Inter', -apple-system, 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { width:1280px; height:720px; font-family:var(--mono); background:transparent; color:var(--ink); overflow:hidden; }
+  .scene { position:absolute; inset:0; }
+  .terminal { position:absolute; left:50%; top:50%; width:720px; height:340px;
+    background:var(--bg-2); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 2px 16px rgba(0,0,0,.55); overflow:hidden; }
+  .ttlbar { display:flex; align-items:center; gap:8px; padding:10px 16px;
+    background:var(--bg); border-bottom:1px solid var(--line);
+    font-size:11px; color:var(--ink-3); user-select:none; position:relative; }
+  .dot { width:10px; height:10px; border-radius:50%; display:inline-block; }
+  .dot-red{background:#ff5f56;} .dot-yellow{background:#ffbd2e;} .dot-green{background:#27c93f;}
+  .ttl { position:absolute; left:50%; transform:translateX(-50%); color:var(--ink-2); font-size:11px; }
+  .prompt-line { padding:14px 18px 6px; font-size:13px; color:var(--ink-2); line-height:1.9; }
+  .prompt-cmd { color:var(--accent-d); font-weight:600; }
+  .dim { color:var(--ink-3); font-size:11px; }
+</style>
+</head>
+<body>
+<div class="scene" data-composition-id="scene-terminal" data-start="0" data-duration="3.0" data-width="1280" data-height="720">
+  <div class="terminal clip" data-start="0" data-duration="3.0">
+    <div class="ttlbar">
+      <span class="dot dot-red"></span>
+      <span class="dot dot-yellow"></span>
+      <span class="dot dot-green"></span>
+      <span class="ttl">investigation.mjs</span>
+    </div>
+    <div class="prompt-line">
+      <span class="prompt-cmd">$ shipcrawler --status</span><br>
+      <span class="dim">ShipCrawler OSINT v7.4 — Maritime vessel reconnaissance</span><br>
+      <span class="dim">No active investigation. Enter a vessel name, IMO, or MMSI to begin.</span><br>
+      <span class="prompt-cmd">$ <span id="cursor">▊</span></span>
+    </div>
+  </div>
+</div>
+<script>
+  gsap.set(".terminal", { xPercent: -50, yPercent: -50 });
+  const tl = gsap.timeline({ paused: true });
+  tl.fromTo(".terminal", { opacity: 0, y: -14 }, { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, 0);
+  tl.fromTo("#cursor", { opacity: 0 }, { opacity: 1, duration: 0.35, repeat: 3, yoyo: true }, 0.5);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["scene-terminal"] = tl;
+  tl.seek(0);
+</script>
+</body>
+</html>

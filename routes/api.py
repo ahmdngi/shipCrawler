@@ -252,6 +252,26 @@ def init_routes(app):
                     continue
         return _build_report_response(done_data, report_dir)
 
+    def _count_phases(task_id):
+        """Count phase_start events in the progress log for a finished run.
+
+        The summary panel used to fall back to counting report files, which
+        reported three "phases" for a run that had one. task_id may arrive as
+        the bare short id or as the full report directory name.
+        """
+        if not task_id:
+            return None
+        m = re.search(r"([0-9a-f]{8})", str(task_id))
+        short = m.group(1) if m else str(task_id)
+        progress_path = PROGRESS_DIR / f"{short}.log"
+        if not progress_path.exists():
+            return None
+        try:
+            text = progress_path.read_text(errors="replace")
+        except OSError:
+            return None
+        return sum(1 for line in text.splitlines() if '"phase_start"' in line)
+
     def _build_report_response(done_data, report_dir):
         """Shared logic: read report dir and return structured JSON."""
         mode = done_data.get("mode", "vessel")
@@ -307,6 +327,20 @@ def init_routes(app):
                                   if _re.search(r'shodan', l, _re.IGNORECASE)]),
                 }
 
+        # Older runs recorded shodan=0 even when the agent queried Shodan,
+        # because the live counter reads tool-call headers that heredoc and
+        # python -c calls lose. Recompute from the agent log at read time.
+        if isinstance(stats, dict) and not stats.get("shodan"):
+            agent_log = report_dir / "agent.log"
+            if agent_log.exists():
+                hits = sum(
+                    1
+                    for line in agent_log.read_text(errors="replace").splitlines()
+                    if "💻" in line and "shodan" in line.lower()
+                )
+                if hits:
+                    stats = dict(stats, shodan=hits)
+
         response = {
             "task_id": done_data.get("task_id", "unknown"),
             "mode": mode,
@@ -320,6 +354,7 @@ def init_routes(app):
             "stats": stats,
             "model": done_data.get("model"),
             "provider": done_data.get("provider"),
+            "phase_count": _count_phases(done_data.get("task_id", "")),
         }
         if "error" not in structured:
             response.update(structured)
