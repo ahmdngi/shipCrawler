@@ -512,64 +512,127 @@ def init_routes(app):
 
             return (name, imo, mmsi, date, task_id)
 
-        def _resolve_name_from_report(report_dir, imo):
-            """Try to resolve vessel name from the H1 of analyst-report.md.
+        # Heading words that must never be read as a vessel name. Compared
+        # after normalisation (upper case, spaces and underscores folded to
+        # hyphens), because a report H1 is often just a section title.
+        generic_name_tokens = {
+            'OSINT', 'ANALYST', 'VESSEL', 'VESSELS', 'REPORT', 'FULL',
+            'EXECUTIVE', 'SUMMARY', 'EXECUTIVE-SUMMARY', 'FINDINGS',
+            'INDICATORS', 'DETECTION', 'ATTACK', 'SURFACE', 'METHODOLOGY',
+            'APPENDIX', 'CONCLUSION', 'OVERVIEW', 'TARGET', 'IDENTITY',
+            'AI', 'AGENT', 'VESSEL-OSINT',
+        }
 
-            Returns (name, imo) tuple where name is lowercase, hyphen-joined
-            or (None, imo) if resolution fails. If imo is None, tries to
-            extract it from the H1 "(IMO XXXXXXX)" pattern.
+        def _clean_vessel_name(raw):
+            """Normalise a candidate into a lowercase hyphen-joined slug.
+
+            Returns None for an empty candidate, one with no letters, one
+            that is too long, or a generic heading word — so a section title
+            can never end up in the sidebar as a vessel.
+            """
+            if not raw:
+                return None
+            name = raw.replace('**', '').strip().strip('—–-:.,()').strip()
+            name = re.sub(r'^(?:M/V|M/T|MV|MT|MSV|MS)\s+', '', name, flags=re.IGNORECASE)
+            name = re.sub(r'\s+', ' ', name).strip()
+            if not re.search(r'[A-Za-z]', name) or len(name) > 40:
+                return None
+            slug = name.lower().replace(' ', '-').replace('_', '-')
+            slug = re.sub(r'-{2,}', '-', slug).strip('-')
+            # An identifier is not a name: "IMO 9410179 / MMSI 229094000"
+            # collapses to nothing, and the caller falls through to the H1.
+            slug = re.sub(r'(?:^|-)(?:imo|mmsi)-?\d+(?=-|$)', '', slug).strip('-')
+            if not slug or not re.search(r'[a-z]', slug) or slug.upper() in generic_name_tokens:
+                return None
+            # A name is a name: punctuation, separators and non-ASCII text mean
+            # the capture picked up a description ("chemical/oil-products-
+            # tanker") or a flag line, so reject it and let the caller fall
+            # back to the directory name or the bare IMO.
+            if not slug.isascii() or re.search(r'[,:/;()\[\]{}|]', slug):
+                return None
+            # Section headings of the form "Phase 0", "Step 2", and report
+            # titles that begin with the tool's own name.
+            if re.match(r'^(?:phase|step|section|part|figure|table)s?-?\d*$', slug):
+                return None
+            if slug.startswith(('analyst-report', 'shipcrawler')):
+                return None
+            return slug
+
+        def _resolve_name_from_report(report_dir, imo):
+            """Resolve the vessel name from the header block of analyst-report.md.
+
+            Reads the first few KB only. Preference order:
+              1. the **Target:** line, which the worker prompts for and which
+                 carries the name reliably, in the forms seen in practice:
+                   **Target:** 9412634 (IMO) — M/V KAMARI
+                   **Target:** 9428683 (M/T **MERSIN**)
+                   **Target:** 9322309 (supplied identifier — resolved to
+                              KOTA LAGU, IMO 9322308; see §0.4)
+                   **Target:** 9330886 — YAM 14
+              2. H1 forms: "# HERA (IMO 9326720)", "# MT ASANA — Vessel OSINT
+                 Analyst Report", "# 9207027 (VERNAL) — ..."
+              3. a bare "(NAME)" in the header
+
+            Returns (name|None, imo). The caller falls back to imo-<IMO> when
+            name is None, which is why generic headings must be rejected here
+            rather than slugged into the sidebar.
             """
             report_path = report_dir / "analyst-report.md"
             if not report_path.exists():
                 return (None, imo)
             try:
                 with open(report_path, errors='replace') as f:
-                    first_lines = f.read(2000)  # H1 is always in first few lines
+                    head = f.read(4000)  # header block sits in the first lines
             except OSError:
                 return (None, imo)
-            # Extract IMO from H1 if not already known
+
+            # IMO: from the Target line first, then the H1 "(IMO XXXXXXX)".
             resolved_imo = imo
             if not resolved_imo:
-                m_imo_h1 = re.search(r'IMO[:\s]+(\d{7,8})', first_lines, re.IGNORECASE)
-                if m_imo_h1:
-                    resolved_imo = m_imo_h1.group(1)
-            # Match H1 patterns:
-            #   # VESSEL OSINT ANALYST REPORT — HERA (IMO 9326720)
-            #   # Analyst Report: KOMANDER (ex-HERACLES) — IMO 9271585
-            #   # OSINT Analyst Report — Vessel JAGGER (IMO 9354301)
-            #   # Analyst Report: ASANA (IMO 9035838)
-            #   # MT ASANA — Vessel OSINT Analyst Report
-            #   # 9207027 (VERNAL) — Vessel OSINT Analyst Report
-            #   # VESSEL OSINT ANALYST REPORT - ASTERI (IMO 9282493)
-            # Capture the vessel name token(s) before "(IMO ...)" or "— IMO"
-            # or "(ex-NAME)" (ex-name patterns). The non-greedy capture stops
-            # at the first delimiter: paren-before-keyword or em-dash.
-            # Also handle "(NAME)" pattern: "9207027 (VERNAL) — ..."
-            m = re.search(
-                r'^#+\s*(?:.*?[:\—\-]\s*)?(?:Vessel\s+|MT\s+|MSV\s+)?'
-                r'([A-Z][A-Z0-9 \t\-]{1,40}?)'
-                r'\s*(?:\(\s*ex-|\(?(?:IMO|MMSI)[:\s]|\—)',
-                first_lines, re.MULTILINE)
-            if m:
-                name = m.group(1).strip().rstrip('-').strip()
-                # Filter out generic words that shouldn't be vessel names
-                if name.upper() in ('OSINT', 'ANALYST', 'VESSEL', 'REPORT', 'MT', 'MSV', 'FULL', 'EXECUTIVE-SUMMARY', 'EXECUTIVE', 'SUMMARY'):
-                    name = None
-                else:
-                    # Lowercase, hyphen-join, collapse spaces
-                    name = name.lower().replace(' ', '-').replace('--', '-').strip('-')
-            else:
-                name = None
-            # Fallback: try "(NAME)" pattern — e.g. "9207027 (VERNAL) — ..."
+                m_imo = re.search(r'IMO[:\s]+(\d{7,8})', head, re.IGNORECASE)
+                if m_imo:
+                    resolved_imo = m_imo.group(1)
+
+            name = None
+            m_target = re.search(r'^\*\*Target:\*\*\s*(.+)$', head, re.MULTILINE)
+            if m_target:
+                target = m_target.group(1)
+                # "... resolved to KOTA LAGU, IMO 9322308" — the report itself
+                # names the vessel it settled on.
+                m_resolved = re.search(r'resolved to\s+([A-Z][A-Za-z0-9 .\'\-]{1,40})', target)
+                if m_resolved:
+                    name = _clean_vessel_name(m_resolved.group(1).split(',')[0])
+                if not name:
+                    # "(M/T **MERSIN**)" or "(**ALRAYA**)"
+                    m_paren = re.search(
+                        r'\((?!\s*IMO\b)[^()]*?(?:M/[VT]\s+)?\*\*([A-Z][A-Za-z0-9 .\'\-]{1,40})\*\*\s*\)',
+                        target)
+                    if m_paren:
+                        name = _clean_vessel_name(m_paren.group(1))
+                if not name:
+                    # "(IMO) — M/V KAMARI" and "9330886 — YAM 14"
+                    m_dash = re.search(r'[—–]\s*(.+)$', target)
+                    if m_dash:
+                        name = _clean_vessel_name(re.split(r'\s*\(', m_dash.group(1))[0])
+
             if not name:
-                m2 = re.search(r'\(([A-Z][A-Za-z]{1,40})\)', first_lines)
-                if m2:
-                    candidate = m2.group(1)
-                    if candidate.upper() not in ('IMO', 'MMSI', 'EX', 'OSINT'):
-                        name = candidate.lower().replace(' ', '-').strip('-')
-            if name:
-                return (name, resolved_imo)
-            return (None, resolved_imo)
+                # H1 forms: capture the tokens before "(IMO ...)", "(ex-NAME)"
+                # or an em dash.
+                m_h1 = re.search(
+                    r'^#+\s*(?:.*?[:\—\-]\s*)?(?:Vessel\s+|MT\s+|MSV\s+)?'
+                    r'([A-Z][A-Z0-9 \t\-]{1,40}?)'
+                    r'\s*(?:\(\s*ex-|\(?(?:IMO|MMSI)[:\s]|\—)',
+                    head, re.MULTILINE)
+                if m_h1:
+                    name = _clean_vessel_name(m_h1.group(1))
+
+            if not name:
+                # "9207027 (VERNAL) — ..."
+                m_paren_only = re.search(r'\(([A-Z][A-Za-z]{1,40})\)', head)
+                if m_paren_only:
+                    name = _clean_vessel_name(m_paren_only.group(1))
+
+            return (name, resolved_imo)
 
         def _build_display_name(report_dir, dirname, imo, mmsi, date):
             """Build Linux-style display name: <name>-imo-<IMO>-<YYYYMMDD>.
@@ -597,6 +660,15 @@ def init_routes(app):
                     name = name.lower().replace(' ', '-').replace('--', '-').strip('-')
 
             # Step 3: assemble
+            if name:
+                name = re.sub(r'[/\\]', '-', name)
+                name = re.sub(r'-{2,}', '-', name).strip('-')
+                # A directory-derived name can be the identifier itself, and
+                # the identifier is appended below — keep it in one place.
+                if re.fullmatch(r'(?:imo|mmsi)-?\d+', name):
+                    name = None
+                else:
+                    name = re.sub(r'-?(?:imo|mmsi)-?\d+$', '', name).strip('-') or None
             parts = []
             if name:
                 parts.append(name)
