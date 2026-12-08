@@ -947,7 +947,10 @@ body.sidebar-closed { margin-left:30px; }
 
   .sidebar-overlay {
     display: none;
-    position: fixed; inset: 0; z-index: 199;
+    /* Must stay under .sidebar (z-index 150): at 199 the overlay covered the
+       sidebar itself, so every click on a run item hit the overlay, closed
+       the list and dimmed the page. */
+    position: fixed; inset: 0; z-index: 140;
     background: rgba(0,0,0,0.5);
   }
   .sidebar-overlay.active { display: block; }

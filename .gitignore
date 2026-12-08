@@ -20,3 +20,7 @@ __pycache__/
 *.pyc
 
 AGENTS.md
+
+# working-tree artifacts (never tracked)
+.hist/
+brag-output-*/
