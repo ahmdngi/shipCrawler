@@ -554,6 +554,14 @@ def init_routes(app):
             # titles that begin with the tool's own name.
             if re.match(r'^(?:phase|step|section|part|figure|table)s?-?\d*$', slug):
                 return None
+            # A cross-reference is not a name: "see phase 0 note", "see above",
+            # "appendix b". These come from a Target line that points at the
+            # body instead of naming the hull, and must fall back to the IMO.
+            if set(slug.split('-')) & {"see", "note", "notes", "above", "below",
+                                       "appendix", "section", "phase", "step",
+                                       "unknown", "invalid", "supplied",
+                                       "resolved", "identifier"}:
+                return None
             if slug.startswith(('analyst-report', 'shipcrawler')):
                 return None
             return slug
@@ -614,6 +622,19 @@ def init_routes(app):
                     m_dash = re.search(r'[—–]\s*(.+)$', target)
                     if m_dash:
                         name = _clean_vessel_name(re.split(r'\s*\(', m_dash.group(1))[0])
+
+            if not name:
+                # A report that resolved a bad identifier names the hull in a
+                # table row or in one sentence: "**Current Name** | KOTA LAGU"
+                # or "The target is therefore **KOTA LAGU, IMO 9322308**".
+                m_cur = re.search(
+                    r'\*\*Current Name\*\*\s*\|\s*([A-Z][A-Za-z0-9 .\'\-]{1,40})', head)
+                if not m_cur:
+                    m_cur = re.search(
+                        r'The target is therefore\s+\*\*([A-Z][A-Za-z0-9 .\'\-]{1,40}?),',
+                        head)
+                if m_cur:
+                    name = _clean_vessel_name(m_cur.group(1))
 
             if not name:
                 # H1 forms: capture the tokens before "(IMO ...)", "(ex-NAME)"
