@@ -4,7 +4,9 @@
 
 Published in IEEE Access 2026 — Nasr, Zaitseva-Pärnaste, Kujala, *ShipCrawler: Agentic Open-Source Intelligence (OSINT) Platform for Maritime Cybersecurity – Implementation and Empirical Validation*, DOI [10.1109/ACCESS.2026.3744593](https://ieeexplore.ieee.org/document/11740887). Builds on the OSINT Maritime Framework methodology (IEEE Access, vol. 14, 2026).
 
-[![License](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)]()
+Maintained by [Oversight](https://oversight.ee) (oversight.ee), Tallinn — maritime cybersecurity research and tooling. Released under the [MIT License](#license).
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-yellow?style=flat-square)](LICENSE)
 [![Language](https://img.shields.io/badge/language-Python-blue?style=flat-square)]()
 [![Stars](https://img.shields.io/github/stars/ahmdngi/shipCrawler?style=flat-square)](https://github.com/ahmdngi/shipCrawler)
 
@@ -22,6 +24,7 @@ Published in IEEE Access 2026 — Nasr, Zaitseva-Pärnaste, Kujala, *ShipCrawler
 - [Production Deployment](#production-deployment)
 - [Published Paper](#published-paper)
 - [Troubleshooting](#troubleshooting)
+- [License](#license)
 - [Changelog](#changelog)
 
 ---
@@ -191,6 +194,21 @@ This repo is the tool behind *ShipCrawler: Agentic Open-Source Intelligence (OSI
 - 25-run stability study: modal-exact 20/25, within-one-tier 25/25
 - Quantization-pinned reruns: OpenRouter Decart endpoint serving the identical NVFP4 build
 
+### Citation
+
+```bibtex
+@article{nasr2026shipcrawler,
+  title   = {ShipCrawler: Agentic Open-Source Intelligence (OSINT) Platform for
+             Maritime Cybersecurity -- Implementation and Empirical Validation},
+  author  = {Nasr, Ahmed Nagi and Zaitseva-P{\"a}rnaste, Inga and Kujala, Pentti},
+  journal = {IEEE Access},
+  year    = {2026},
+  doi     = {10.1109/ACCESS.2026.3744593}
+}
+```
+
+The methodology it implements is published separately as *A Proactive Defense: An Open-Source Intelligence (OSINT) Framework for Maritime Cybersecurity* (Nasr, Oruç, Lugo, Zaitseva-Pärnaste, Kujala), IEEE Access, vol. 14, 2026, DOI [10.1109/ACCESS.2026.3673557](https://ieeexplore.ieee.org/document/11432833).
+
 ## Troubleshooting
 
 - **Worker not picking up tasks** → the systemd worker service is down; `systemctl restart shipcrawler-worker.service`
@@ -199,6 +217,14 @@ This repo is the tool behind *ShipCrawler: Agentic Open-Source Intelligence (OSI
 - **SSE stuck on "queued"** → worker busy with another task (one task at a time); check `queue/running/`
 - **Report truncated by bash heredoc errors** → agent must use write_file (fixed in the worker prompt since v7.4)
 - **Model list not updating** → edit `profiles-models.json`; the API reads it per request
+
+## License
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Ahmed Nagi Nasr.
+
+You are free to use, modify and redistribute this software, including commercially, provided the copyright notice and permission notice are retained. The software is provided "as is", without warranty of any kind.
+
+Maintained by [Oversight](https://oversight.ee). Commercial deployment, integration and support for maritime security operations are handled through oversight.ee.
 
 ## Changelog
 
